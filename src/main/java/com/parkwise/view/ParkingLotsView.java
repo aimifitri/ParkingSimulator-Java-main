@@ -501,18 +501,4 @@ public class ParkingLotsView extends BorderPane {
 		label.setText(value);
 	}
 
-	/** Small non-JavaFX-free placeholder illustration box for a space. */
-	private static final class PlaceholderNode extends Region {
-		PlaceholderNode(String text, double w, double h) {
-			setPrefSize(w, h);
-			setMinSize(w, h);
-			setMaxSize(w, h);
-			Label label = new Label(text);
-			label.getStyleClass().add("lots-illustration-label");
-			VBox box = new VBox(8, label);
-			box.setAlignment(Pos.CENTER);
-			box.setPrefSize(w, h);
-			getChildren().add(box);
-		}
-	}
 }

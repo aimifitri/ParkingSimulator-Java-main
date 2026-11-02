@@ -353,7 +353,7 @@
 .root.theme-light .reservation-status-completed { -fx-background-color: #EFF6FF; -fx-text-fill: #1D4ED8; }
 .root.theme-light .reservation-status-cancelled { -fx-background-color: #FEF2F2; -fx-text-fill: #B91C1C; }
 .root.theme-light .hero-title { -fx-text-fill: #FFFFFF; }
-.root.theme-light .hero-subtitle { -fx-text-fill: #93C5FD; }
+.root.theme-light .hero-subtitle { -fx-text-fill: #F1F5F9; }
 .root.theme-light .hero-button {
     -fx-background-color: #FFFFFF;
     -fx-text-fill: #0F172A;
@@ -399,6 +399,12 @@
 .root.theme-light .map-dot-open { -fx-text-fill: #047857; }
 .root.theme-light .map-dot-full { -fx-text-fill: #B91C1C; }
 .root.theme-light .map-label { -fx-text-fill: #0F172A; -fx-alignment: center; }
+.root.theme-light .shell-header {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: transparent transparent #E2E8F0 transparent;
+}
+.root.theme-light .shell-page-title { -fx-text-fill: #0F172A; }
+.root.theme-light .shell-page-description { -fx-text-fill: #475569; }
 .root.theme-light .reservation-panel TextField,
 .root.theme-light .reservation-panel ComboBox,
 .root.theme-light .reservation-panel DatePicker,

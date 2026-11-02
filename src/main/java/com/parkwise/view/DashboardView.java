@@ -69,7 +69,7 @@ public class DashboardView extends BorderPane {
 	private Label kpiOccupied;
 	private Label kpiReserved;
 	private Label kpiAverageWait;
-	private VBox overviewCards;
+	private HBox overviewCards;
 
 	private TilePane parkingGrid;
 	private final Map<Integer, CustomRectangle> slotTiles = new HashMap<>();
@@ -154,27 +154,26 @@ public class DashboardView extends BorderPane {
 		columns.setFillHeight(true);
 		HBox.setHgrow(columns, Priority.ALWAYS);
 
-		VBox leftColumn = new VBox(16);
-		leftColumn.getStyleClass().add("dashboard-left-column");
-		VBox.setVgrow(leftColumn, Priority.ALWAYS);
-		leftColumn.getChildren().add(buildCarParkOverview());
-
 		VBox middleColumn = new VBox(16);
 		middleColumn.getStyleClass().add("dashboard-middle-column");
+		middleColumn.setMinWidth(0);
+		middleColumn.setPrefWidth(620);
 		VBox.setVgrow(middleColumn, Priority.ALWAYS);
 		middleColumn.getChildren().add(buildCityMapWidget());
 
 		VBox rightColumn = new VBox(16);
 		rightColumn.getStyleClass().add("dashboard-right-column");
+		rightColumn.setMinWidth(0);
+		rightColumn.setMinWidth(280);
 		rightColumn.setPrefWidth(340);
 		rightColumn.setMaxWidth(380);
 		rightColumn.getChildren().add(buildQuickReservationPanel());
 
-		HBox.setHgrow(leftColumn, Priority.ALWAYS);
 		HBox.setHgrow(middleColumn, Priority.ALWAYS);
-		HBox.setHgrow(rightColumn, Priority.ALWAYS);
-		columns.getChildren().addAll(leftColumn, middleColumn, rightColumn);
+		HBox.setHgrow(rightColumn, Priority.NEVER);
+		columns.getChildren().addAll(middleColumn, rightColumn);
 		root.getChildren().add(columns);
+		root.getChildren().add(buildCarParkOverview());
 
 		root.getChildren().add(buildLiveGridSection());
 
@@ -196,9 +195,9 @@ public class DashboardView extends BorderPane {
 		bar.setPrefHeight(118);
 
 		VBox text = new VBox(6);
-		Label title = new Label("Smarter Parking for a Smarter City");
+		Label title = new Label("ParkWise");
 		title.getStyleClass().add("hero-title");
-		Label subtitle = new Label("Find. Predict. Reserve. Park Smarter.");
+		Label subtitle = new Label("Smart parking, at a glance.");
 		subtitle.getStyleClass().add("hero-subtitle");
 		text.getChildren().addAll(title, subtitle);
 
@@ -326,8 +325,9 @@ public class DashboardView extends BorderPane {
 		viewAll.setOnAction(e -> onViewAllCarParks.run());
 		header.getChildren().addAll(title, sp, viewAll);
 
-		VBox cards = overviewCards = new VBox(10);
+		HBox cards = overviewCards = new HBox(14);
 		cards.getStyleClass().add("overview-cards");
+		cards.setAlignment(Pos.TOP_LEFT);
 		for (CarPark park : repository.getAllCarParks()) {
 			cards.getChildren().add(buildOverviewCard(park));
 		}
@@ -339,8 +339,10 @@ public class DashboardView extends BorderPane {
 	private VBox buildOverviewCard(CarPark park) {
 		VBox card = new VBox(10);
 		card.getStyleClass().add("overview-card");
-		card.setPrefWidth(300);
+		card.setMinWidth(0);
+		card.setPrefWidth(340);
 		card.setMaxWidth(Double.MAX_VALUE);
+		HBox.setHgrow(card, Priority.ALWAYS);
 
 		Region thumbnail = new Region();
 		thumbnail.getStyleClass().add("overview-card-thumbnail");
@@ -350,8 +352,8 @@ public class DashboardView extends BorderPane {
 		thumbnail.setUserData(imagePath);
 		thumbnail.setStyle("-fx-background-image: url(\"" + imagePath + "\");"
 				+ "-fx-background-size: cover;");
-		thumbnail.setMinHeight(96);
-		thumbnail.setPrefHeight(96);
+		thumbnail.setMinHeight(140);
+		thumbnail.setPrefHeight(140);
 		thumbnail.setMaxWidth(Double.MAX_VALUE);
 
 		HBox top = new HBox(8);
@@ -409,17 +411,18 @@ public class DashboardView extends BorderPane {
 		title.getStyleClass().add("section-title");
 		Region sp = new Region();
 		HBox.setHgrow(sp, Priority.ALWAYS);
-		header.getChildren().addAll(title, sp);
+		Label viewTag = new Label("N  ·  360° CITY VIEW");
+		viewTag.getStyleClass().add("map-view-tag");
+		header.getChildren().addAll(title, sp, viewTag);
 
 		Pane map = new Pane();
 		map.getStyleClass().add("city-map");
-		map.setPrefHeight(210);
+		map.setMinHeight(320);
+		map.setPrefHeight(340);
 		map.setMaxWidth(Double.MAX_VALUE);
 
-		int x = 0;
 		for (CarPark park : repository.getAllCarParks()) {
-			map.getChildren().add(buildMapPin(map, park, x));
-			x += 1;
+			map.getChildren().add(buildMapPin(map, park));
 		}
 		map.widthProperty().addListener((observable, oldWidth, newWidth) -> layoutMapPins(map));
 		layoutMapPins(map);
@@ -428,8 +431,8 @@ public class DashboardView extends BorderPane {
 		return section;
 	}
 
-	private Node buildMapPin(Pane map, CarPark park, int index) {
-		VBox pin = new VBox(2);
+	private Node buildMapPin(Pane map, CarPark park) {
+		VBox pin = new VBox(4);
 		pin.getStyleClass().add("map-pin");
 		pin.setAlignment(Pos.CENTER);
 		pin.setPrefWidth(220);
@@ -437,11 +440,26 @@ public class DashboardView extends BorderPane {
 		Label dot = new Label("\u25CF");
 		dot.getStyleClass().add("map-dot");
 		dot.getStyleClass().add(park.availableCount() > 0 ? "map-dot-open" : "map-dot-full");
-		Label label = new Label(park.name() + " (" + park.availableCount() + "/" + park.totalCapacity() + ")");
-		label.getStyleClass().add("map-label");
-		label.setWrapText(true);
-		label.setMaxWidth(190);
-		pin.getChildren().addAll(dot, label);
+		Label name = new Label(park.name());
+		name.getStyleClass().add("map-label");
+		name.setWrapText(true);
+		name.setMaxWidth(190);
+		Label availability = new Label(String.format(Locale.ROOT, "%d of %d spaces available",
+				park.availableCount(), park.totalCapacity()));
+		availability.getStyleClass().add("map-availability");
+		availability.setWrapText(true);
+		availability.setMaxWidth(Double.MAX_VALUE);
+		Label distance = new Label(String.format(Locale.ROOT, "%.2f km away", park.distanceKm()));
+		distance.getStyleClass().add("map-distance");
+		distance.setWrapText(true);
+		distance.setMaxWidth(Double.MAX_VALUE);
+		int coordinateSeed = Math.abs(park.id().hashCode() % 1000);
+		Label coordinates = new Label(String.format(Locale.ROOT,
+				"Approx. 3.%03d\u00b0 N, 101.%03d\u00b0 E", coordinateSeed / 2, coordinateSeed * 7 % 1000));
+		coordinates.getStyleClass().add("map-coordinates");
+		coordinates.setWrapText(true);
+		coordinates.setMaxWidth(Double.MAX_VALUE);
+		pin.getChildren().addAll(dot, name, availability, distance, coordinates);
 		pin.boundsInLocalProperty().addListener((observable, oldBounds, newBounds) -> layoutMapPins(map));
 		return pin;
 	}
@@ -454,14 +472,14 @@ public class DashboardView extends BorderPane {
 		double segmentWidth = map.getWidth() / count;
 		for (int index = 0; index < count; index++) {
 			Node pin = map.getChildren().get(index);
-			double pinWidth = Math.max(110, Math.min(220, segmentWidth - 16));
+			double pinWidth = Math.max(72, Math.min(240, segmentWidth - 16));
 			if (pin instanceof javafx.scene.layout.Region region) {
 				region.setMinWidth(0);
 				region.setPrefWidth(pinWidth);
 				region.setMaxWidth(pinWidth);
 			}
 			pin.setLayoutX(segmentWidth * index + (segmentWidth - pinWidth) / 2);
-			pin.setLayoutY(map.getHeight() * 0.43);
+			pin.setLayoutY(map.getHeight() * 0.27);
 		}
 	}
 
