@@ -1,58 +1,24 @@
-# Variables
-PROJECT_DIR := $(CURDIR)
-SRC_DIR := $(PROJECT_DIR)/src/main/java/com/parkwise
-MAIN_CLASS := com.parkwise.Main
-MVNW := $(PROJECT_DIR)/mvnw
-
-# Check if Maven is installed
-MVN := $(shell command -v mvn 2> /dev/null)
-
-# Check if Java is installed
-JAVA := $(shell command -v java 2> /dev/null)
-JAVAC := $(shell command -v javac 2> /dev/null)
-
-# Default target
-all: check-requirements compile package
-
-# Check requirements
-check-requirements:
-ifndef MVN
-	@echo "Maven is not installed. Installing Maven..."
-	sudo apt-get update && sudo apt-get install -y maven
-else
-	@echo "Maven is already installed."
-endif
-
-ifndef JAVA
-	@echo "Java is not installed. Installing Java..."
-	sudo apt-get update && sudo apt-get install -y default-jdk
-else
-	@echo "Java is already installed."
-endif
-
-# Compile the project using Maven
-compile:
-	@echo "Compiling the project..."
-	$(MVNW) clean compile
-
-# Package the project and run its automated tests
-package: compile
-	@echo "Packaging the project..."
-	$(MVNW) package
-
-# Create a standalone executable runtime image
-package-app: package
-	@echo "Creating the standalone application image..."
-	$(MVNW) javafx:jlink
-
-# Clean target
-clean:
-	@echo "Cleaning up..."
-	$(MVNW) clean
-
-# Run the application
-run: package
-	@echo "Running application..."
-	$(MVNW) javafx:run -DmainClass=$(MAIN_CLASS)
+MVNW := ./mvnw
 
 .PHONY: all check-requirements compile package package-app clean run
+
+all: package
+
+check-requirements:
+	@command -v java >/dev/null 2>&1 || { echo "Java 21 is required. Install a JDK and try again."; exit 1; }
+	@java -version 2>&1 | grep -Eq 'version "21([.]|\")' || { echo "Java 21 is required. Select a JDK 21 runtime and try again."; exit 1; }
+
+compile: check-requirements
+	$(MVNW) clean compile
+
+package: check-requirements
+	$(MVNW) package
+
+package-app: check-requirements
+	$(MVNW) package javafx:jlink
+
+clean:
+	$(MVNW) clean
+
+run: check-requirements
+	$(MVNW) javafx:run

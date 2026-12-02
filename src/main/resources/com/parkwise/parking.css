@@ -1035,6 +1035,15 @@
     -fx-padding: 6px 14px;
     -fx-alignment: center;
 }
+.status-chip-idle {
+    -fx-background-color: #64748B;
+}
+.status-chip-running {
+    -fx-background-color: #16A34A;
+}
+.status-chip-stopped {
+    -fx-background-color: #D97706;
+}
 .strategy-badge {
     -fx-background-color: rgba(255, 255, 255, 0.12);
     -fx-background-radius: 16px;

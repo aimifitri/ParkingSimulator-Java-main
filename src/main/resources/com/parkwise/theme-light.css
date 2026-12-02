@@ -369,7 +369,10 @@
     -fx-background-radius: 8px;
     -fx-font-weight: bold;
 }
-.root.theme-light .status-chip { -fx-background-color: #16A34A; -fx-text-fill: #FFFFFF; }
+.root.theme-light .status-chip { -fx-text-fill: #FFFFFF; }
+.root.theme-light .status-chip-idle { -fx-background-color: #64748B; }
+.root.theme-light .status-chip-running { -fx-background-color: #16A34A; }
+.root.theme-light .status-chip-stopped { -fx-background-color: #D97706; }
 .root.theme-light .strategy-badge {
     -fx-background-color: rgba(15, 23, 42, 0.72);
     -fx-text-fill: #FFFFFF;

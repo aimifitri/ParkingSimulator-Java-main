@@ -74,13 +74,10 @@ import javafx.stage.Window;
 import javafx.stage.FileChooser;
 import javafx.util.Duration;
 
-import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.time.Instant;
 import java.time.DayOfWeek;
 import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -247,7 +244,7 @@ public class Main extends Application implements ParkingListener {
 				});
 		reservationView = new ReservationView(carParkRepository,
 				() -> parking,
-				data -> confirmReservation(data),
+				this::confirmReservation,
 				() -> navigateTo(AppShell.Page.RESERVATIONS),
 				() -> navigateTo(AppShell.Page.DASHBOARD),
 				url -> getHostServices().showDocument(url));
@@ -1263,7 +1260,7 @@ public class Main extends Application implements ParkingListener {
 		dialog.hide();
 	}
 
-	private void confirmReservation(ReservationView.ConfirmationData data) {
+	private Optional<String> confirmReservation(ReservationView.ConfirmationData data) {
 		DateTimeFormatter dateFile = DateTimeFormatter.ofPattern("yyyyMMdd");
 		DateTimeFormatter timeFile = DateTimeFormatter.ofPattern("hh:mm a");
 		DateTimeFormatter dateDisplay = DateTimeFormatter.ofPattern("dd MMM yyyy");
@@ -1277,27 +1274,31 @@ public class Main extends Application implements ParkingListener {
 				bookingId, data.carParkId(), data.carParkName(), data.slotLabel(),
 				data.date().format(dateDisplay), startTimeStr, endTimeStr,
 				data.durationHours(), data.totalCost(), "Confirmed");
-		carParkRepository.addBooking(booking);
-
-		if (carParkRepository.getActiveLot() != null
-				&& carParkRepository.getActiveLot().id().equals(data.carParkId())) {
-			int offsetSeconds = 0;
-			if (simulationState == SimulationState.RUNNING && parking != null) {
-				Instant simStart = Instant.ofEpochMilli(simulationStartedNanos / 1_000_000L);
-				Instant bookingStart = Instant.from(
-						LocalDateTime.of(data.date(), data.startTime()).atZone(java.time.ZoneId.systemDefault()).toInstant());
-				long computed = ChronoUnit.SECONDS.between(simStart, bookingStart);
-				offsetSeconds = computed < 0 ? 0 : (int) Math.min(computed, Integer.MAX_VALUE);
+		boolean mapsToSimulation = CarParkRepository.ACTIVE_LOT_ID.equals(data.carParkId());
+		String simulationReservationId = null;
+		if (mapsToSimulation) {
+			if (simulationState == SimulationState.RUNNING) {
+				return Optional.of("Stop the current simulation before creating a City Mall booking. It will be scheduled for the next run.");
+			}
+			if (data.slotNumber() > nbrPlaces) {
+				return Optional.of("This space is outside the configured simulation capacity. Increase the capacity in Settings or choose another space.");
 			}
 			try {
-				carParkRepository.getActiveLot(); // ensure lot present
-				reservationManager.reserveForSpace("Web-" + bookingId, data.slotNumber(),
-						offsetSeconds, data.durationHours() * 3600);
+				Optional<Reservation> registered = reservationManager.reserveForSpace(
+						"Web-" + bookingId, data.slotNumber(), 0, data.durationHours() * 3600);
+				if (registered.isEmpty()) {
+					return Optional.of("This space is already reserved for the next simulation. Choose another space.");
+				}
+				simulationReservationId = registered.get().id();
 			} catch (IllegalArgumentException ex) {
-				// Capacity too small for this slot; the BookingRecord is still stored.
-				LOGGER.log(Level.WARNING, "Could not register booking {0} with reservation manager: {1}",
-						new Object[]{bookingId, ex.getMessage()});
+				return Optional.of(ex.getMessage());
 			}
+		}
+		if (!carParkRepository.addBooking(booking)) {
+			if (simulationReservationId != null) {
+				reservationManager.cancel(simulationReservationId);
+			}
+			return Optional.of("Could not save this booking. Please try again.");
 		}
 
 		if (dashboardView != null) {
@@ -1307,6 +1308,7 @@ public class Main extends Application implements ParkingListener {
 			parkingLotsView.refresh();
 		}
 		reservationView.refresh();
+		return Optional.empty();
 	}
 
 	private boolean isValidSpinnerInput(Spinner<Integer> spinner, int minimum, int maximum) {

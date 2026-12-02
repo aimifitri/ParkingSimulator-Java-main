@@ -17,7 +17,7 @@ The project combines a local JavaFX simulation with a data-based demand benchmar
 
 ## Overview
 
-This project is a JavaFX desktop application that simulates vehicles competing for a fixed number of parking slots. The UI presents the parking lot, occupancy and waiting metrics, a live activity list, and optional charts. A configuration screen lets the user choose the synchronization strategy and simulation size before launch.
+This project is a JavaFX desktop application that simulates vehicles competing for a fixed number of parking slots. The UI presents the parking lot, occupancy and waiting metrics, a live activity list, and optional charts. The Settings screen lets the user choose the synchronization strategy and simulation size before launch.
 
 ## Structure
 
@@ -29,14 +29,14 @@ This project is a JavaFX desktop application that simulates vehicles competing f
 - `parking-birmingham.csv` contains the attributed UCI historical occupancy dataset used by the city demand predictor.
 - `Reservation.java` represents a booking for a numbered space and time interval.
 - `ReservationManager.java` assigns spaces to bookings while rejecting overlapping reservations for the same space.
-- `Voiture.java` models a vehicle as a worker thread that attempts to park, remains parked for the configured interval, and leaves.
-- `DefaultStrategy.java` chooses an available slot.
+- `Car.java` models a vehicle as a worker thread that attempts to park, remains parked for the configured interval, and leaves.
+- `ConcurrencyStrategy.java` defines slot selection; `MutexStrategy.java` and `SemaphoreStrategy.java` select the first eligible slot. `Parking` separately applies the selected synchronization mode.
 - `CustomRectangle.java` renders a slot and animates its displayed state.
 - `parking.css` defines the application styling.
 
 ## Architecture and class diagram
 
-The JavaFX controller (`Main`) coordinates the interface, deterministic arrival schedule, reservation manager, forecast, and parking model. `Parking` owns synchronized occupancy and delegates selection of an eligible slot to `IStrategy`. Each `Voiture` is a worker thread that requests a slot, waits for its parking duration, and releases it. `ParkingListener` carries model events back to the UI without making `Parking` depend on JavaFX.
+The JavaFX controller (`Main`) coordinates the interface, deterministic arrival schedule, reservation manager, forecast, and parking model. `Parking` owns synchronized occupancy and delegates selection of an eligible slot to `ConcurrencyStrategy`. Each `Car` is a worker thread that requests a slot, waits for its parking duration, and releases it. `ParkingListener` carries model events back to the UI without making `Parking` depend on JavaFX.
 
 ```mermaid
 classDiagram
@@ -55,21 +55,22 @@ classDiagram
         <<JavaFX StackPane>>
     }
     class Parking {
-        +stationner(Voiture)
-        +sortir(Voiture)
+        +park(Car)
+        +leave(Car)
         +shutdown()
-        -findPlace(Voiture) int
+        -findPlace(Car) int
     }
-    class Voiture {
+    class Car {
         +run()
         -parkingDurationMillis long
         -reservation Reservation
     }
-    class IStrategy {
+    class ConcurrencyStrategy {
         <<interface>>
-        +trouverPlace(List~Boolean~, int) int
+        +findPlace(List~Boolean~, int) int
     }
-    class DefaultStrategy
+    class MutexStrategy
+    class SemaphoreStrategy
     class ParkingListener {
         <<interface>>
         +carParked(...)
@@ -118,12 +119,13 @@ classDiagram
     Main --> HistoricalOccupancyPredictor : shows city demand estimate
     Main --> ReservationManager : manages bookings
     Main --> CustomRectangle : renders slots
-    Parking --> IStrategy : selects slot
-    DefaultStrategy ..|> IStrategy
+    Parking --> ConcurrencyStrategy : selects slot
+    MutexStrategy ..|> ConcurrencyStrategy
+    SemaphoreStrategy ..|> ConcurrencyStrategy
     Parking --> ParkingListener : publishes events
     Parking --> Reservation : checks booked intervals
-    Voiture --> Parking : park and leave calls
-    Voiture --> Reservation : optional booking
+    Car --> Parking : park and leave calls
+    Car --> Reservation : optional booking
     ReservationManager --> Reservation : creates and stores
     OccupancyForecast --> Reservation : models booked intervals
     HistoricalOccupancyPredictor --> BirminghamData : trains and validates from
@@ -133,16 +135,16 @@ classDiagram
 
 ## Vehicle parking sequence
 
-The arrival timer runs on the JavaFX application thread. When it expires, `Main` starts a `Voiture` worker. `Parking` allocates a slot under synchronization, then publishes updates through `ParkingListener`; `Main` sends visual changes to the JavaFX thread. The worker sleeps for the configured stay and then releases its slot.
+The arrival timer runs on the JavaFX application thread. When it expires, `Main` starts a `Car` worker. `Parking` allocates a slot under synchronization, then publishes updates through `ParkingListener`; `Main` sends visual changes to the JavaFX thread. The worker sleeps for the configured stay and then releases its slot.
 
 ```mermaid
 sequenceDiagram
     actor User
     participant Main as Main / JavaFX thread
     participant Timer as PauseTransition
-    participant Car as Voiture worker thread
+    participant Car as Car worker thread
     participant Lot as Parking
-    participant Strategy as IStrategy
+    participant Strategy as ConcurrencyStrategy
     participant UI as JavaFX scene
 
     User->>Main: Start simulation
@@ -168,9 +170,9 @@ sequenceDiagram
 
 ## Thread methods used
 
-- `Thread.start()` is called for each scheduled or manually spawned `Voiture`. It asks the JVM to run that object's `run()` method on a separate worker thread; calling `run()` directly would not create a new thread.
-- `Thread.sleep(parkingDurationMillis)` in `Voiture.run()` simulates the time a vehicle remains parked. It releases CPU time while the car stays represented as occupying its slot, and responds to interruption by throwing `InterruptedException`.
-- `Thread.interrupt()` is called during shutdown to request that workers stop. A sleeping or waiting worker receives an interruption; the `Voiture` worker restores its interrupt flag and leaves through its `finally` cleanup if it had parked.
+- `Thread.start()` is called for each scheduled or manually spawned `Car`. It asks the JVM to run that object's `run()` method on a separate worker thread; calling `run()` directly would not create a new thread.
+- `Thread.sleep(parkingDurationMillis)` in `Car.run()` simulates the time a vehicle remains parked. It releases CPU time while the car stays represented as occupying its slot, and responds to interruption by throwing `InterruptedException`.
+- `Thread.interrupt()` is called during shutdown to request that workers stop. A sleeping or waiting worker receives an interruption; the `Car` worker restores its interrupt flag and leaves through its `finally` cleanup if it had parked.
 - `Thread.join(timeout)` is used by the cleanup thread to wait for workers to finish, with a bounded overall shutdown wait. The cleanup runs off the JavaFX thread so the interface remains responsive.
 
 The application does not use deprecated `Thread.stop()`: shutdown is cooperative through the `active` flag, condition signaling, and interruption.
@@ -199,7 +201,7 @@ Reservations use offsets in seconds from the next simulation start. `Reservation
 
 The implementation creates one Java thread per vehicle, so very large vehicle counts can consume substantial resources. The Birmingham dataset is historical (October–December 2016) and represents car parks in Birmingham, UK; it is a benchmark, not current local occupancy for the user's city. The weekday/time profile cannot capture events, weather, closures, or recent policy changes. The short-run simulation forecast models scheduled arrivals and reservations; manual spawns are not included. Operating-system scheduling can delay a reserved vehicle slightly past its planned arrival. Reservations and settings are kept in memory and reset when the application closes.
 
-The earlier application suite contains 18 tests across schedule generation, slot strategy, parking concurrency and lifecycle, forecast allocation, and reservation management. The current predictor was compiled and the JavaFX runtime image rebuilt with tests skipped; the app launched and loaded the bundled dataset. Its in-app holdout result is 6.77% MAE versus 17.45% for the per-car-park average baseline across 6,958 observations. Run the full test suite after this update and manually exercise the city prediction controls, reservation creation/cancellation, both synchronization modes, input validation, and shutdown during active traffic on the presentation machine.
+The repository currently contains 29 JUnit `@Test` methods across eight test files, covering schedule generation, slot selection, parking concurrency and lifecycle, forecast allocation, and reservation management. Earlier project notes recorded a successful test run before the historical predictor was added; that predictor was compiled and the JavaFX runtime image was rebuilt with tests skipped. The app also loaded the bundled dataset, and its chronological holdout result is 6.77% MAE versus 17.45% for the per-car-park average baseline across 6,958 observations. These are recorded project results, not a fresh verification of the current checkout.
 
 ## Results and discussion
 

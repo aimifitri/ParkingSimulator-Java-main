@@ -13,7 +13,9 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import javafx.geometry.Insets;
@@ -45,8 +47,9 @@ import javafx.scene.shape.Rectangle;
  * <p>The view is fully decoupled from the backend concurrency model. It holds
  * wizard state internally, reads live availability through
  * {@link CarParkRepository} and {@link Supplier<Parking>}, and reports the
- * confirmed booking through a {@link Consumer} so {@link Main} owns backend
- * registration (BookingRecord + ReservationManager).
+ * requested booking through a {@link Function}; the function can reject it
+ * before the confirmation screen is shown. {@link Main} owns backend
+ * registration (BookingRecord and, for City Mall, ReservationManager).
  */
 public class ReservationView extends BorderPane {
 	public static final String CITY_MALL_IMAGE = "/public/images/city-mall.jpg";
@@ -58,7 +61,7 @@ public class ReservationView extends BorderPane {
 
 	private final CarParkRepository repository;
 	private final Supplier<Parking> parkingSupplier;
-	private final Consumer<ConfirmationData> onConfirm;
+	private final Function<ConfirmationData, Optional<String>> onConfirm;
 	private final Runnable onViewMyReservations;
 	private final Runnable onBackToDashboard;
 	private final Consumer<String> openCalendarUrl;
@@ -98,7 +101,7 @@ public class ReservationView extends BorderPane {
 
 	public ReservationView(CarParkRepository repository,
 			Supplier<Parking> parkingSupplier,
-			Consumer<ConfirmationData> onConfirm,
+			Function<ConfirmationData, Optional<String>> onConfirm,
 			Runnable onViewMyReservations,
 			Runnable onBackToDashboard) {
 		this(repository, parkingSupplier, onConfirm, onViewMyReservations, onBackToDashboard, null);
@@ -106,7 +109,7 @@ public class ReservationView extends BorderPane {
 
 	public ReservationView(CarParkRepository repository,
 			Supplier<Parking> parkingSupplier,
-			Consumer<ConfirmationData> onConfirm,
+			Function<ConfirmationData, Optional<String>> onConfirm,
 			Runnable onViewMyReservations,
 			Runnable onBackToDashboard,
 			Consumer<String> openCalendarUrl) {
@@ -564,7 +567,12 @@ public class ReservationView extends BorderPane {
 					String.format("A%02d - Level A", selectedSlot),
 					selectedDate, selectedStartTime, selectedDurationHours, total);
 			if (onConfirm != null) {
-				onConfirm.accept(pending);
+				Optional<String> error = onConfirm.apply(pending);
+				if (error.isPresent()) {
+					step3Feedback.setText(error.get());
+					step3Feedback.getStyleClass().setAll("res-feedback", "res-feedback-error");
+					return;
+				}
 			}
 			showConfirmation();
 		});

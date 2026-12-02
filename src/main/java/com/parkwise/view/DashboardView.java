@@ -70,6 +70,8 @@ public class DashboardView extends BorderPane {
 	private Label kpiReserved;
 	private Label kpiAverageWait;
 	private HBox overviewCards;
+	private Label statusChip;
+	private Label strategyChip;
 
 	private TilePane parkingGrid;
 	private final Map<Integer, CustomRectangle> slotTiles = new HashMap<>();
@@ -136,9 +138,24 @@ public class DashboardView extends BorderPane {
 	}
 
 	public void refresh() {
+		refreshHeaderStatus();
 		refreshKpis();
 		refreshLiveGrid();
 		refreshActivity();
+	}
+
+	private void refreshHeaderStatus() {
+		if (statusChip != null) {
+			String status = statusText.get();
+			statusChip.setText(status);
+			statusChip.getStyleClass().removeAll("status-chip-idle", "status-chip-running", "status-chip-stopped");
+			statusChip.getStyleClass().add(status.toUpperCase(Locale.ROOT).contains("STOPPED")
+					? "status-chip-stopped"
+					: status.toUpperCase(Locale.ROOT).contains("IDLE") ? "status-chip-idle" : "status-chip-running");
+		}
+		if (strategyChip != null) {
+			strategyChip.setText(strategyText.get());
+		}
 	}
 
 	private void build() {
@@ -208,13 +225,13 @@ public class DashboardView extends BorderPane {
 		controls.getStyleClass().add("hero-controls");
 		controls.setAlignment(Pos.CENTER_RIGHT);
 
-		Label statusChip = new Label(statusText.get());
+		statusChip = new Label(statusText.get());
 		statusChip.getStyleClass().add("status-chip");
 		statusChip.setMinWidth(130);
 		statusChip.setAlignment(Pos.CENTER);
 
-		Label strategyBadge = new Label(strategyText.get());
-		strategyBadge.getStyleClass().add("strategy-badge");
+		strategyChip = new Label(strategyText.get());
+		strategyChip.getStyleClass().add("strategy-badge");
 
 		Button spawnButton = new Button("Launch Quick Simulation");
 		spawnButton.getStyleClass().add("hero-button");
@@ -232,7 +249,8 @@ public class DashboardView extends BorderPane {
 		restartButton.getStyleClass().add("hero-button-primary");
 		restartButton.setOnAction(e -> onRestart.run());
 
-		controls.getChildren().addAll(statusChip, strategyBadge, spawnButton, settingsButton, restartButton);
+		controls.getChildren().addAll(statusChip, strategyChip, spawnButton, settingsButton, restartButton);
+		refreshHeaderStatus();
 		bar.getChildren().addAll(text, spacer, controls);
 		return bar;
 	}
